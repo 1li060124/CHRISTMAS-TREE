@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>邱婷大王圣诞快乐</title>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #03050d;
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+  }
+
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  .title {
+    position: fixed;
+    top: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(180, 225, 255, 0.55);
+    font-size: 13px;
+    letter-spacing: 0.28em;
+    pointer-events: none;
+    text-shadow: 0 0 12px rgba(79, 168, 255, 0.7);
+  }
+
+  .greeting {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%) scale(0.72);
+    width: min(92vw, 820px);
+    text-align: center;
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      opacity 1.2s ease,
+      transform 1.6s cubic-bezier(.16,.84,.28,1),
+      top 1.5s cubic-bezier(.16,.84,.28,1),
+      letter-spacing 1.5s ease;
+    z-index: 5;
+  }
+
+  .greeting.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+    letter-spacing: 0.18em;
+  }
+
+  .greeting.move-bottom {
+    top: 84%;
+    transform: translate(-50%, -50%) scale(0.72);
+    letter-spacing: 0.12em;
+  }
+
+  .greeting .main {
+    display: block;
+    font-size: clamp(25px, 5vw, 54px);
+    font-weight: 800;
+    line-height: 1.35;
+    background: linear-gradient(
+      90deg,
+      #ffffff,
+      #8ee8ff 35%,
+      #b9a7ff 65%,
+      #ffffff
+    );
+    background-size: 220% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: shine 3.5s linear infinite;
+    filter:
+      drop-shadow(0 0 12px rgba(91, 190, 255, 0.9))
+      drop-shadow(0 0 32px rgba(99, 116, 255, 0.55));
+  }
+
+  .greeting .sub {
+    display: block;
+    margin-top: 14px;
+    color: rgba(215, 240, 255, 0.72);
+    font-size: clamp(12px, 1.8vw, 17px);
+    letter-spacing: 0.38em;
+    text-shadow: 0 0 14px rgba(80, 180, 255, 0.8);
+  }
+
+  @keyframes shine {
+    to {
+      background-position: 220% center;
+    }
+  }
+
+  .hint {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(180, 215, 245, 0.38);
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  @media (max-width: 600px) {
+    .greeting.move-bottom {
+      top: 88%;
+    }
+
+    .greeting .sub {
+      letter-spacing: 0.22em;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="title">BLUE SPARK CHRISTMAS TREE</div>
+  <canvas id="scene"></canvas>
+
+  <div class="greeting" id="greeting">
+    <span class="main">祝邱婷大王圣诞快乐</span>
+    <span class="sub">MERRY CHRISTMAS</span>
+  </div>
+
+  <div class="hint">点击画面重新播放 · 移动鼠标轻微改变视角</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById("scene");
+  const ctx = canvas.getContext("2d");
+  const greeting = document.getElementById("greeting");
+
+  const LEVELS = 13;
+  const TILT = 0.30;
+
+  let W = 0;
+  let H = 0;
+  let DPR = 1;
+  let startTime = performance.now();
+  let mouseX = 0;
+  let mouseY = 0;
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  function easeInOut(t) {
+    return t < 0.5
+      ? 2 * t * t
+      : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  }
+
+  function easeOutCubic(t) {
+    return 1 - Math.pow(1 - t, 3);
+  }
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    canvas.style.width = W + "px";
+    canvas.style.height = H + "px";
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+
+  window.addEventListener("resize", resize);
+  resize();
+
+  window.addEventListener("pointermove", e => {
+    mouseX = (e.clientX / W - 0.5) * 2;
+    mouseY = (e.clientY / H - 0.5) * 2;
+  });
+
+  function replay() {
+    startTime = performance.now();
+    greeting.classList.remove("show", "move-bottom");
+    setTimeout(() => greeting.classList.add("show"), 120);
+    setTimeout(() => greeting.classList.add("move-bottom"), 4300);
+  }
+
+  canvas.addEventListener("click", replay);
+  replay();
+
+  class Ring {
+    constructor(level) {
+      const f = level / (LEVELS - 1);
+      this.level = level;
+      this.radius = 225 * Math.pow(1 - f, 0.92);
+      this.height = 520 * f;
+      this.count = Math.floor(105 * (1 - f) + 20);
+      this.sparks = [];
+
+      for (let i = 0; i < this.count; i++) {
+        const angle = i / this.count * Math.PI * 2;
+        this.sparks.push(new Spark(angle, f));
+      }
+    }
+  }
+
+  class Spark {
+    constructor(angle, level) {
+      this.a0 = angle;
+      this.angle = angle;
+      this.targetR = 0;
+      this.targetY = 0;
+      this.delay = level * 0.16 + Math.random() * 0.35;
+      this.dur = 2.7 + Math.random() * 1.1;
+      this.size = 0.75 + Math.random() * 1.8;
+      this.hue = Math.random() < 0.16
+        ? 265 + Math.random() * 25
+        : 196 + Math.random() * 28;
+      this.twinkleSpeed = 1.2 + Math.random() * 2.8;
+      this.phase = Math.random() * Math.PI * 2;
+      this.trail = Math.random() > 0.55;
+      this.alpha = 0;
+    }
+  }
+
+  const rings = Array.from(
+    { length: LEVELS },
+    (_, i) => new Ring(i)
+  );
+
+  rings.forEach(ring => {
+    ring.sparks.forEach(p => {
+      p.targetR = ring.radius;
+      p.targetY = ring.height;
+    });
+  });
+
+  const allSparks = rings.flatMap(r => r.sparks);
+
+  // 少量彩色装饰光点，让画面不只一种蓝色
+  const ornaments = Array.from({ length: 72 }, (_, i) => {
+    const f = Math.random();
+    const radius = 225 * Math.pow(1 - f, 0.92);
+    return {
+      angle: Math.random() * Math.PI * 2,
+      radius,
+      y: 520 * f,
+      size: 1.8 + Math.random() * 2.8,
+      hue: [190, 205, 265, 325, 45][i % 5],
+      phase: Math.random() * Math.PI * 2,
+      speed: 1.2 + Math.random() * 2
+    };
+  });
+
+  // 上升星光
+  const risingStars = Array.from({ length: 34 }, () => ({
+    x: Math.random(),
+    y: Math.random(),
+    speed: 0.035 + Math.random() * 0.07,
+    size: 0.8 + Math.random() * 2.2,
+    phase: Math.random() * Math.PI * 2
+  }));
+
+  function project(x, y, z, rotation) {
+    const cos = Math.cos(rotation);
+    const sin = Math.sin(rotation);
+
+    const rx = x * cos - z * sin;
+    const rz = x * sin + z * cos;
+
+    const perspective = 780 / (780 + rz);
+    const screenX = W / 2 + rx * perspective;
+    const screenY = H * 0.80 - (y + rz * TILT) * perspective;
+
+    return {
+      x: screenX,
+      y: screenY,
+      scale: perspective,
+      depth: rz
+    };
+  }
+
+  function drawBackground(t) {
+    const gradient = ctx.createRadialGradient(
+      W / 2,
+      H * 0.42,
+      20,
+      W / 2,
+      H * 0.5,
+      Math.max(W, H) * 0.78
+    );
+
+    gradient.addColorStop(0, "#08162b");
+    gradient.addColorStop(0.42, "#050b18");
+    gradient.addColorStop(1, "#020309");
+
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, W, H);
+
+    for (let i = 0; i < 80; i++) {
+      const x = (i * 137.5) % W;
+      const y = (i * 89.3 + t * 0.006) % H;
+      const tw = 0.2 + 0.8 * Math.abs(Math.sin(t * 0.001 + i));
+      ctx.fillStyle = `rgba(170,220,255,${0.07 * tw})`;
+      ctx.beginPath();
+      ctx.arc(x, y, 0.6 + (i % 3) * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawGroundGlow(rotation, elapsed) {
+    const baseY = H * 0.80;
+    const pulse = 0.75 + 0.25 * Math.sin(elapsed * 1.4);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    const glow = ctx.createRadialGradient(
+      W / 2,
+      baseY,
+      0,
+      W / 2,
+      baseY,
+      280 * pulse
+    );
+
+    glow.addColorStop(0, "rgba(85,180,255,0.20)");
+    glow.addColorStop(0.35, "rgba(60,110,255,0.08)");
+    glow.addColorStop(1, "rgba(60,110,255,0)");
+
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.ellipse(
+      W / 2,
+      baseY,
+      280 * pulse,
+      58 * pulse,
+      0,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(115,205,255,0.16)";
+    ctx.lineWidth = 1;
+
+    for (let i = 0; i < 3; i++) {
+      const r = 90 + i * 55 + Math.sin(elapsed * 1.2 + i) * 5;
+      ctx.beginPath();
+      ctx.ellipse(
+        W / 2,
+        baseY,
+        r,
+        r * 0.20,
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawRisingStars(t) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    risingStars.forEach(s => {
+      const y = ((s.y - t * 0.000018 * s.speed * 1000) % 1 + 1) % 1;
+      const x = s.x * W;
+      const py = H * (0.92 - y * 0.78);
+      const alpha = 0.12 + 0.32 * Math.abs(
+        Math.sin(t * 0.0015 + s.phase)
+      );
+
+      ctx.fillStyle = `rgba(180,230,255,${alpha})`;
+      ctx.beginPath();
+      ctx.arc(x, py, s.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    ctx.restore();
+  }
+
+  function drawTree(t) {
+    const elapsed = (t - startTime) / 1000;
+    const rotation = elapsed * 0.18 + mouseX * 0.22;
+    const centerY = H * 0.18 + mouseY * 10;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    // 每层光环：淡而整齐，不抢粒子主体
+    rings.forEach((ring, level) => {
+      const f = level / (LEVELS - 1);
+      const alpha = 0.035 + f * 0.055;
+
+      ctx.strokeStyle = `hsla(205, 100%, 72%, ${alpha})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+
+      const segments = 96;
+      for (let i = 0; i <= segments; i++) {
+        const a = i / segments * Math.PI * 2 + rotation * 0.65;
+        const x = Math.cos(a) * ring.radius;
+        const z = Math.sin(a) * ring.radius;
+        const p = project(x, ring.height, z, 0);
+
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+    });
+
+    // 主粒子：按层依次收拢，避免一开始杂乱飞溅
+    allSparks.forEach(p => {
+      const localTime = elapsed - p.delay;
+      const progress = clamp(localTime / p.dur, 0, 1);
+      const e = easeOutCubic(progress);
+
+      // 收拢后只保留非常缓慢的螺旋漂移
+      const drift = (1 - e) * Math.PI * 1.4;
+      p.angle = p.a0 + drift + elapsed * 0.055;
+
+      p.radius = lerp(p.targetR * 1.28, p.targetR, e);
+      p.height = lerp(p.targetY - 110, p.targetY, easeInOut(progress));
+
+      const depth = Math.sin(p.angle + rotation);
+      const depthAlpha = 0.22 + 0.78 * (depth + 1) / 2;
+      const twinkle = 0.58 + 0.42 * Math.sin(
+        t * 0.001 * p.twinkleSpeed + p.phase
+      );
+
+      p.alpha = (0.18 + 0.72 * depthAlpha) * twinkle;
+
+      const x = Math.cos(p.angle) * p.radius;
+      const z = Math.sin(p.angle) * p.radius;
+      const pos = project(x, p.height, z, rotation);
+
+      const size = p.size * pos.scale;
+
+      if (p.trail && progress > 0.2) {
+        const tailAngle = p.angle - 0.035;
+        const tx = Math.cos(tailAngle) * p.radius;
+        const tz = Math.sin(tailAngle) * p.radius;
+        const tail = project(tx, p.height, tz, rotation);
+
+        const grad = ctx.createLinearGradient(
+          tail.x,
+          tail.y,
+          pos.x,
+          pos.y
+        );
+
+        grad.addColorStop(0, `hsla(${p.hue}, 100%, 70%, 0)`);
+        grad.addColorStop(
+          1,
+          `hsla(${p.hue}, 100%, 76%, ${p.alpha * 0.55})`
+        );
+
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = Math.max(0.5, size * 0.45);
+        ctx.beginPath();
+        ctx.moveTo(tail.x, tail.y);
+        ctx.lineTo(pos.x, pos.y);
+        ctx.stroke();
+      }
+
+      const glow = ctx.createRadialGradient(
+        pos.x,
+        pos.y,
+        0,
+        pos.x,
+        pos.y,
+        size * 6
+      );
+
+      glow.addColorStop(0, `hsla(${p.hue}, 100%, 90%, ${p.alpha})`);
+      glow.addColorStop(
+        0.28,
+        `hsla(${p.hue}, 100%, 65%, ${p.alpha * 0.38})`
+      );
+      glow.addColorStop(1, `hsla(${p.hue}, 100%, 55%, 0)`);
+
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, size * 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = `hsla(${p.hue}, 100%, 94%, ${p.alpha})`;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // 彩色装饰光点
+    ornaments.forEach(o => {
+      const a = o.angle + rotation * 0.72;
+      const x = Math.cos(a) * o.radius;
+      const z = Math.sin(a) * o.radius;
+      const pos = project(x, o.y, z, rotation);
+      const tw = 0.55 + 0.45 * Math.sin(t * 0.002 * o.speed + o.phase);
+      const size = o.size * pos.scale;
+
+      const glow = ctx.createRadialGradient(
+        pos.x,
+        pos.y,
+        0,
+        pos.x,
+        pos.y,
+        size * 8
+      );
+
+      glow.addColorStop(0, `hsla(${o.hue}, 100%, 88%, ${0.85 * tw})`);
+      glow.addColorStop(
+        0.3,
+        `hsla(${o.hue}, 100%, 65%, ${0.35 * tw})`
+      );
+      glow.addColorStop(1, `hsla(${o.hue}, 100%, 55%, 0)`);
+
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, size * 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = `hsla(${o.hue}, 100%, 92%, ${tw})`;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // 顶部星芒
+    const topPulse = 0.72 + 0.28 * Math.sin(t * 0.004);
+
+    const topGlow = ctx.createRadialGradient(
+      W / 2,
+      centerY,
+      0,
+      W / 2,
+      centerY,
+      95 * topPulse
+    );
+
+    topGlow.addColorStop(0, "rgba(255,255,255,0.95)");
+    topGlow.addColorStop(0.16, "rgba(160,225,255,0.82)");
+    topGlow.addColorStop(0.48, "rgba(70,150,255,0.22)");
+    topGlow.addColorStop(1, "rgba(70,150,255,0)");
+
+    ctx.fillStyle = topGlow;
+    ctx.beginPath();
+    ctx.arc(W / 2, centerY, 95 * topPulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = `rgba(220,248,255,${0.75 * topPulse})`;
+    ctx.lineWidth = 1.3;
+
+    for (let i = 0; i < 4; i++) {
+      const angle = i * Math.PI / 2 + t * 0.0005;
+      const len = 36 * topPulse;
+      ctx.beginPath();
+      ctx.moveTo(
+        W / 2 - Math.cos(angle) * len,
+        centerY - Math.sin(angle) * len
+      );
+      ctx.lineTo(
+        W / 2 + Math.cos(angle) * len,
+        centerY + Math.sin(angle) * len
+      );
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function animate(t) {
+    drawBackground(t);
+    drawGroundGlow(t, (t - startTime) / 1000);
+    drawRisingStars(t);
+    drawTree(t);
+    requestAnimationFrame(animate);
+  }
+
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>
